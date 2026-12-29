@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>The Four Lost Treasures</title>
+<title>Legends of Eternia</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{height:100%;overflow:hidden;background:#05070f;touch-action:none;color:#f4e7c5;font-family:Georgia,'Times New Roman',serif}
@@ -25,7 +25,7 @@ canvas{display:block}
 </style></head><body>
 <button class="hud hide" id="mapB">🗺 Map</button><div class="hud hide" id="stars"></div><div class="hud hide" id="inv"></div>
 <button class="hide" id="hintB">✨</button><div id="msg"></div><div id="joy" class="hide"><div id="knob"></div></div>
-<div class="screen" id="start"><h1>The Four Lost Treasures</h1><p>Four magical places. Four lost treasures.<br>In each, find three hidden stars to wake the treasure.</p><p style="font-size:14px;color:#a9b0d8">Joystick to move · drag to look · ✨ for help<br>Sound on. Wi-Fi is best.</p><button class="btn" id="go">Begin</button></div>
+<div class="screen" id="start"><h1>Legends of Eternia</h1><p>Four magical places. Four lost treasures.<br>In each, find three hidden stars to wake the treasure.</p><p style="font-size:14px;color:#a9b0d8">Joystick to move · drag to look · ✨ for help<br>Sound on. Wi-Fi is best.</p><button class="btn" id="go">Begin</button></div>
 <div class="screen hide" id="map"></div>
 <div class="screen hide" id="loading"><h1 id="lname"></h1><div id="load">Opening the portal…</div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -37,6 +37,7 @@ import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const $=id=>document.getElementById(id);
@@ -65,13 +66,13 @@ const pbr=(id,o={},rep=1)=>new T.MeshStandardMaterial({map:ptex(id,'diff',rep),n
 function model(name){return modelCache[name]??=new Promise(res=>gltfL.load(MAN[name].url,g=>{g.scene.updateMatrixWorld(true);res(g.scene)},undefined,()=>res(new T.Group())))}
 // place a single copy, scaled so its largest side equals size, standing on y
 function place(scene,name,x,y,z,size,ry=0,fn){pending.push(model(name).then(src=>{const m=src.clone(true),b=new T.Box3().setFromObject(m),s=b.getSize(V(0,0,0)),k=size/(Math.max(s.x,s.y,s.z)||1);
-  const g=new T.Group();m.position.set(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2);g.add(m);g.scale.setScalar(k);g.position.set(x,y,z);g.rotation.y=ry;m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});scene.add(g);fn&&fn(g)}))}
+  const g=new T.Group();m.position.set(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2);g.add(m);g.scale.setScalar(k);g.position.set(x,y,z);g.rotation.y=ry;m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.userData.model=1}});scene.add(g);fn&&fn(g)}))}
 // many copies of one model: list = [x,y,z,size,ry]
 function scatter(scene,name,list,tint){pending.push(model(name).then(src=>{const b=new T.Box3().setFromObject(src),s=b.getSize(V(0,0,0)),max=Math.max(s.x,s.y,s.z)||1,
   base=new T.Matrix4().makeTranslation(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2),O=new T.Object3D(),mx=new T.Matrix4();
   src.traverse(o=>{if(!o.isMesh)return;const mat=o.material.clone();if(tint)mat.color.multiply(new T.Color(tint));if(mat.transparent){mat.transparent=false;mat.alphaTest=.4}
     const im=new T.InstancedMesh(o.geometry,mat,list.length);list.forEach(([x,y,z,size,ry],i)=>{O.position.set(x,y,z);O.rotation.set(0,ry,0);O.scale.setScalar(size/max);O.updateMatrix();
-      mx.copy(O.matrix).multiply(base).multiply(o.matrixWorld);im.setMatrixAt(i,mx)});im.receiveShadow=true;im.computeBoundingSphere();scene.add(im)})}))}
+      mx.copy(O.matrix).multiply(base).multiply(o.matrixWorld);im.setMatrixAt(i,mx)});im.receiveShadow=true;im.userData.model=1;if(/fern|shrub|flower|periwinkle|shell/.test(name))im.userData.ghost=1;im.computeBoundingSphere();scene.add(im)})}))}
 const pm=new T.PMREMGenerator(R);
 function skyEnv(scene,id,show,intensity=1){pending.push(new Promise(res=>hdrL.load(`${PH}HDRIs/hdr/1k/${id}_1k.hdr`,t=>{t.mapping=T.EquirectangularReflectionMapping;scene.environment=pm.fromEquirectangular(t).texture;res()},undefined,res)))}
 
@@ -129,7 +130,7 @@ const windowT=canvasTex(128,192,g=>{const gr=g.createRadialGradient(64,120,10,64
   g.fillStyle='rgba(60,20,5,.55)';g.fillRect(0,0,22,192);g.fillRect(106,0,22,192);g.strokeStyle='#22120a';g.lineWidth=5;
   for(let i=-6;i<10;i++){g.beginPath();g.moveTo(i*32,0);g.lineTo(i*32+128,192);g.moveTo(i*32+128,0);g.lineTo(i*32,192);g.stroke()}g.lineWidth=12;g.strokeRect(0,0,128,192);g.fillStyle='#22120a';g.fillRect(60,0,8,192);g.fillRect(0,70,128,8)});
 windowT.wrapS=windowT.wrapT=T.ClampToEdgeWrapping;
-const M={stone:pbr('castle_brick_07',{color:0x66759c}),cobble:pbr('cobblestone_floor_08',{color:0x646c8c,roughness:.5,metalness:.18}),roof:pbr('roof_slates_02',{color:0x46527e,roughness:.6}),plank:pbr('old_planks_02'),
+const M={stone:pbr('mossy_cobblestone',{color:0x7c89b4}),cobble:pbr('cobblestone_floor_08',{color:0x646c8c,roughness:.5,metalness:.18}),roof:pbr('roof_slates_02',{color:0x46527e,roughness:.6}),plank:pbr('old_planks_02'),
   plaster:pbr('worn_mossy_plasterwall',{color:0xf0e2c8}),timber:pbr('bark_brown_02',{color:0x8a6a50}),rock:pbr('rock_face_03',{color:0xaab0c4}),iron:std({color:0x0d0d12,metalness:.8,roughness:.4}),
   pine:std({color:0x14281f,roughness:1,flatShading:true}),white:pbr('worn_mossy_plasterwall',{color:0xe6e9ff,emissive:0x2a2c44}),red:std({color:0x6e2420}),
   win:new T.MeshBasicMaterial({map:windowT,color:new T.Color(1.55,1.4,1.25)}),dark:std({color:0x10141f,roughness:.2,metalness:.6}),lamp:new T.MeshBasicMaterial({color:new T.Color(5,3,1.2)})};
@@ -242,8 +243,8 @@ const CY=22,CXc=-62,CZ=-112;
 rock(-76,4,-118,19,26);rock(-70,-2,-140,15,28);rock(-78,2,-96,14,19);rock(-60,-6,-138,9,20);rock(-96,6,-125,24,34);
 B('stone',26,30,32,CXc,CY-15.5,CZ);B('cobble',26,.6,32,CXc,CY-.3,CZ);area(-58.8,-48,CZ-13,CZ+14,CY);
 // ramp up to the gate
-{const x0=-50,x1=-15,n=60;for(let i=0;i<n;i++){const x=x1-(i+.5)*(x1-x0)/n,y=1.6+(i+1)*(CY-1.6)/n;B('stone',(x1-x0)/n+.03,y+3,5,x,y/2-1.5,-102)}
- area(x0-1,x1,-104.2,-99.8,1.6,CY,'x')&&0;walk[walk.length-1].y0=CY;walk[walk.length-1].y1=1.6;
+{const x0=-49,x1=-15,n=60;for(let i=0;i<n;i++){const x=x1-(i+.5)*(x1-x0)/n,y=1.6+(i+.5)*(CY-1.6)/n;B('stone',(x1-x0)/n+.03,y+3,5,x,y/2-1.5,-102)}
+ area(x0,x1,-104.2,-99.8,1.6,CY,'x')&&0;walk[walk.length-1].y0=CY;walk[walk.length-1].y1=1.6;
  for(let i=0;i<=10;i++){const x=x1-i*3.5,y=1.6+i*(CY-1.6)/10;lantern(x,y-.2,i%2?-104.4:-99.6)}
  for(const z of [-104.6,-99.4])for(let i=0;i<30;i++){const x=x1-(i+.5)*35/30,y=1.6+(i+.5)*(CY-1.6)/30;B('stone',.8,.8,.35,x,y+.5,z)}}
 // castle
@@ -298,8 +299,8 @@ function boat(x,z,s,ry){const g=new T.Group();g.position.set(x,.35,z);g.rotation
 [[6,-30,.9,.5],[9,-56,1,-.3],[18,-48,.85,1.2],[7,-95,1.1,.2],[26,-86,1,-1],[22,-112,1.2,2.4],[8,-140,.9,1.5],[40,-135,1.1,.4],[30,-160,1,-.6],[5,-164,.8,.9]].forEach(a=>boat(...a));
 for(const [x,z,s,r] of [[36,-62,22,.4],[52,-108,26,2.6],[-18,-215,24,1.4]])place(scene,'dutch_ship_medium',x,-.8,z,s,r);
 {const br=[],wb=[],cr=[];for(let z=-27;z>-147;z-=7){const x=rnd()<.5?-3.6:-14.8;br.push([x,1.6,z-rnd()*3,1,rnd()*6]);wb.push([x+(x<-9?.9:-.2),1.6,z-1.2,1,rnd()*6]);if(rnd()<.6)cr.push([x,1.6,z+1.5,.8,rnd()*6])}
- scatter(scene,'wine_barrel_01',br.concat(wb));scatter(scene,'wooden_crate_01',cr)}
-place(scene,'large_castle_door',-49.3,CY,-99.5,6,Math.PI/2);place(scene,'cannon_01',-55,CY,-122,3.4,1.6);
+ for(const a of br.concat(wb))place(scene,'wine_barrel_01',a[0],a[1],a[2],a[3],a[4],g=>knock(g,.55));for(const a of cr)place(scene,'wooden_crate_01',a[0],a[1],a[2],a[3],a[4],g=>knock(g,.55))}
+place(scene,'cannon_01',-57,CY,-114,3.4,1.6);
 
 const sea=water(scene,{w:6000,sun:MOON.clone(),sunColor:0x9aa6ff,color:0x010612});
 // ---------- light ----------
@@ -387,7 +388,7 @@ function buildForest(){seed=51;const scene=new T.Scene();scene.fog=new T.FogExp2
   const fairies=[...Array(7)].map((_,i)=>{const g=new T.Group();g.add(sprite([0xfff0a0,0xff9ae0,0x9af0ff][i%3],1));const wm=new T.MeshBasicMaterial({color:0xcff4ff,transparent:true,opacity:.55,side:T.DoubleSide,blending:T.AdditiveBlending,depthWrite:false});
     const ws=[-1,1].map(s=>{const sh=new T.Shape();sh.moveTo(0,0);sh.bezierCurveTo(s*.2,.35,s*.55,.35,s*.42,.05);sh.bezierCurveTo(s*.4,-.2,s*.15,-.18,0,0);const w=new T.Mesh(new T.ShapeGeometry(sh),wm);g.add(w);return w});const [x,z]=i<2?[i?3:-3,2]:spot(5,35);g.userData={x,z,ws,p:rnd()*7};scene.add(g);return g});
   const update=(dt,t)=>{w.material.uniforms.time.value=t*.3;for(const f of fairies){const u=f.userData,x=u.x+Math.sin(t*.6+u.p)*3,z=u.z+Math.cos(t*.45+u.p*2)*3;f.position.set(x,hf(x,z)+2+Math.sin(t*1.7+u.p)*.7,z);u.ws.forEach((w,i)=>w.rotation.y=(i?1:-1)*Math.sin(t*22)*.9);f.lookAt(cam.position)}};
-  return{scene,update,heightAt:walkable(hf,60,cols),spawn:[0,hf(0,22),22,0],speed:5.5,stars:[[-26,hf(-26,-14)+.0,-14],[30,hf(30,10),10],[6,hf(6,-18),-18]],treasure:[0,gy,-44],
+  return{scene,update,friends:fairies.map((f,i)=>[f,['A fairy giggles: “Stars love quiet places.”','A fairy whispers: “The great tree keeps its secret.”','A fairy says: “Look past the glowing mushrooms.”'][i%3]]),heightAt:walkable(hf,60,cols),spawn:[0,hf(0,22),22,0],speed:5.5,stars:[[-26,hf(-26,-14)+.0,-14],[30,hf(30,10),10],[6,hf(6,-18),-18]],treasure:[0,gy,-44],
     hints:['A star hides among the trees to the west.','Another glimmers east, beyond the pond.','One waits near the water, on the way to the great tree.']}}
 
 // ========== DRAGON'S CAVE ==========
@@ -477,7 +478,7 @@ function buildSea(){seed=91;const scene=new T.Scene();const deep=new T.Color(0x0
   // swaying kelp
   const kg=new T.PlaneGeometry(.7,9,3,24);kg.translate(0,4.5,0);{const p=kg.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i);p.setX(i,p.getX(i)*(1-y/10)*(1+.3*Math.sin(y*4)))}}
   const km=std({color:0x2f8a54,side:T.DoubleSide,emissive:0x062416});km.onBeforeCompile=s=>{s.uniforms.t=UT;s.vertexShader='uniform float t;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n{float a=t*.9+instanceMatrix[3].x+position.y*.45;transformed.x+=sin(a)*position.y*.13;transformed.z+=cos(a*.8)*position.y*.09;}')};
-  const kc=[...Array(46)].map(()=>spot(10,62));inst(scene,kg,km,kc.length*9,(O,i)=>{const [x,z]=kc[i/9|0],X=x+rnd()*3-1.5,Z=z+rnd()*3-1.5;O.position.set(X,hf(X,Z)-.2,Z);O.rotation.y=rnd()*6;O.scale.set(1,.5+rnd()*1.2,1)});
+  const kc=[...Array(46)].map(()=>spot(10,62));km.userData.noSolid=1;inst(scene,kg,km,kc.length*9,(O,i)=>{const [x,z]=kc[i/9|0],X=x+rnd()*3-1.5,Z=z+rnd()*3-1.5;O.position.set(X,hf(X,Z)-.2,Z);O.rotation.y=rnd()*6;O.scale.set(1,.5+rnd()*1.2,1)});
   // ruined colonnade and palace
   const marble=caustic(pbr('worn_mossy_plasterwall',{color:0x8fb8b4},1));
   for(let i=0;i<8;i++)for(const s of [-7,7]){const z=12-i*7,y=hf(s,z),h=i%3===2?3+rnd()*3:9;const p=[[0,0],[1.2,0],[1.2,.3],[.95,.5],[.75,.8],[.66,h],[.95,h+.3],[1.15,h+.7],[0,h+.7]].map(q=>new T.Vector2(...q));mesh(scene,new T.LatheGeometry(p,18),marble,s,y,z);cols.push([s,z,1.3])}
@@ -492,11 +493,11 @@ function buildSea(){seed=91;const scene=new T.Scene();const deep=new T.Color(0x0
   const fg=mergeGeometries([new T.SphereGeometry(.22,10,8).scale(.45,.7,1.5),new T.ConeGeometry(.2,.3,4).rotateX(Math.PI/2).scale(.2,1,1).translate(0,0,-.45)].map(g=>g.toNonIndexed()));
   const schools=[...Array(9)].map((_,i)=>{const n=45,im=new T.InstancedMesh(fg,std({color:[0xffb13d,0x54d8ff,0xff6fae,0xd8f26a,0xc7d4ff][i%5],metalness:.55,roughness:.3,emissive:0x0c1a22}),n);im.frustumCulled=false;scene.add(im);const [x,z]=spot(5,35);return{im,x,z,y:3+rnd()*11,r:5+rnd()*12,sp:(.12+rnd()*.2)*(i%2?1:-1),o:[...Array(n)].map(()=>[rnd()*.7,(rnd()-.5)*2.4,(rnd()-.5)*3,rnd()*6])}});
   const jm=new T.MeshStandardMaterial({color:0xff9ae8,emissive:0xb03a9a,emissiveIntensity:1.2,transparent:true,opacity:.55,side:T.DoubleSide,depthWrite:false});
-  const jelly=[...Array(22)].map(()=>{const g=new T.Group(),bell=mesh(g,new T.SphereGeometry(.7,18,10,0,6.283,0,1.8),jm);for(let k=0;k<8;k++){const a=k/8*6.283;mesh(g,tube(curve([[Math.cos(a)*.45,0,Math.sin(a)*.45],[Math.cos(a)*.6,-.8,Math.sin(a)*.6],[Math.cos(a)*.3,-1.7,Math.sin(a)*.3],[Math.cos(a)*.5,-2.4,Math.sin(a)*.5]]),10,t=>.035*(1-t)+.006,4),jm)}const [x,z]=spot(6,48);g.userData={x,z,y:4+rnd()*14,p:rnd()*7,bell};g.position.set(x,0,z);scene.add(g);return g});
+  const jelly=[...Array(22)].map(()=>{const g=new T.Group(),bell=mesh(g,new T.SphereGeometry(.7,18,10,0,6.283,0,1.8),jm);for(let k=0;k<8;k++){const a=k/8*6.283;mesh(g,tube(curve([[Math.cos(a)*.45,0,Math.sin(a)*.45],[Math.cos(a)*.6,-.8,Math.sin(a)*.6],[Math.cos(a)*.3,-1.7,Math.sin(a)*.3],[Math.cos(a)*.5,-2.4,Math.sin(a)*.5]]),10,t=>.035*(1-t)+.006,4),jm)}const [x,z]=spot(6,48);g.userData={x,z,y:4+rnd()*14,p:rnd()*7,bell,ghost:1};g.position.set(x,0,z);scene.add(g);return g});
   const bp=[],bc=[],bs=[];for(let i=0;i<700;i++){const [x,z]=spot(0,55);bp.push(x,rnd()*14,z);bc.push(.55,.85,1);bs.push(.05+rnd()*.12)}points(scene,bp,bc,bs,2);
   // the mermaid
   const tail=std({color:0x1fbfae,metalness:.7,roughness:.22,emissive:0x06403c,envMapIntensity:2}),skin=std({color:0xd9a78c,roughness:.6,emissive:0x2a1410}),hair=std({color:0x7a1f3a,roughness:.45,side:T.DoubleSide,emissive:0x2a0812});
-  const M=new T.Group();M.scale.setScalar(1.5);scene.add(M);const lower=new T.Group();M.add(lower);
+  const M=new T.Group();M.userData.ghost=1;M.scale.setScalar(1.5);scene.add(M);const lower=new T.Group();M.add(lower);
   const tg=tube(curve([[0,0,.1],[0,-.1,-.5],[0,.05,-1.3],[0,0,-2.1],[0,.05,-2.6]]),48,t=>t<.15?lerp(.19,.27,t/.15):lerp(.27,.045,sm(.15,1,t)),20);mesh(lower,tg,tail);
   for(const s of [-1,1]){const sh=new T.Shape();sh.moveTo(0,0);sh.bezierCurveTo(s*.2,.25,s*.75,.4,s*.85,.85);sh.bezierCurveTo(s*.4,.7,s*.15,.55,0,.35);const f=mesh(lower,new T.ShapeGeometry(sh),std({color:0x5ff0dc,transparent:true,opacity:.8,side:T.DoubleSide,emissive:0x105a54}),0,.05,-2.55);f.rotation.x=-Math.PI/2}
   mesh(M,tube(curve([[0,0,.05],[0,.04,.3],[0,.07,.62],[0,.1,.86]]),18,t=>t<.35?lerp(.19,.14,t/.35):t<.75?lerp(.14,.21,(t-.35)/.4):lerp(.21,.07,(t-.75)/.25),18,.75),skin);
@@ -510,12 +511,35 @@ function buildSea(){seed=91;const scene=new T.Scene();const deep=new T.Color(0x0
     for(const j of jelly){const u=j.userData,p=Math.sin(t*1.6+u.p);j.position.y=u.y+Math.sin(t*.35+u.p)*2.2;u.bell.scale.set(1-p*.12,1+p*.18,1-p*.12)}
     const a=t*.22,x=Math.cos(a)*11,z=-26+Math.sin(a)*11;M.position.set(x,6+Math.sin(t*.7)*1.5,z);M.rotation.set(Math.cos(t*.7)*-.12,-a,Math.sin(t*1.3)*.08,'YXZ');lower.rotation.x=Math.sin(t*3.2)*.16;locks.forEach((l,i)=>l.rotation.y=Math.sin(t*2+i)*.035);
     rays.forEach((r,i)=>r.rotation.z=.22+Math.sin(t*.25+i)*.08)};
-  return{scene,update,heightAt:walkable(hf,55,cols),swim:true,floor:hf,spawn:[0,5,26,0],speed:6,stars:[[-22,2,-12],[18,14,-18],[0,7,-46]],treasure:[0,hf(0,-30),-30],
+  return{scene,update,friends:[[M,'The mermaid sings: “Welcome, little explorer. Look up, the sea hides things high.”']],heightAt:walkable(hf,55,cols),swim:true,floor:hf,spawn:[0,5,26,0],speed:6,stars:[[-22,2,-12],[18,14,-18],[0,7,-46]],treasure:[0,hf(0,-30),-30],
     hints:['A star rests near the sunken ship, to the west.','Look up! One floats high to the east. Swim by looking up and moving forward.','The palace doors guard the last one.']}}
+// ---------- solid world: the player bumps into things ----------
+let grid=new Map(),boxes=[];
+const CELL=1.6,ck=(i,j)=>(i+500)*1000+(j+500);
+function buildSolids(scene){grid=new Map();boxes=[];scene.updateMatrixWorld(true);
+  const a=V(0,0,0),b=V(0,0,0),c=V(0,0,0),im=new T.Matrix4(),mx=new T.Matrix4();
+  const walk=o=>{if(o.userData.ghost)return;
+    if(o.isMesh){const mt=o.material,g=o.geometry,p=g.attributes.position;
+      if(p&&!mt.userData.noSolid&&!mt.isShaderMaterial&&mt.blending!==T.AdditiveBlending&&!(mt.transparent&&mt.opacity<.6)&&mt.depthWrite!==false&&!(o.isInstancedMesh&&(o.count>1000||!o.frustumCulled))){
+        const n=o.isInstancedMesh?o.count:1,idx=g.index,tris=(idx?idx.count:p.count)/3;if(!g.boundingBox)g.computeBoundingBox();
+        for(let k=0;k<n;k++){if(o.isInstancedMesh){o.getMatrixAt(k,im);mx.multiplyMatrices(o.matrixWorld,im)}else mx.copy(o.matrixWorld);
+          if(o.userData.model&&tris>600){const bb=g.boundingBox.clone().applyMatrix4(mx),sx=(bb.max.x-bb.min.x)*.08,sz=(bb.max.z-bb.min.z)*.08;if(bb.max.x-bb.min.x<40)boxes.push([bb.min.x+sx,bb.max.x-sx,bb.min.y,bb.max.y,bb.min.z+sz,bb.max.z-sz]);continue}
+          for(let t=0;t<tris;t++){const i0=idx?idx.getX(t*3):t*3,i1=idx?idx.getX(t*3+1):t*3+1,i2=idx?idx.getX(t*3+2):t*3+2;
+            a.fromBufferAttribute(p,i0).applyMatrix4(mx);b.fromBufferAttribute(p,i1).applyMatrix4(mx);c.fromBufferAttribute(p,i2).applyMatrix4(mx);
+            if(Math.max(a.y,b.y,c.y)<-8||Math.min(a.y,b.y,c.y)>34)continue;
+            const x0=Math.floor(Math.min(a.x,b.x,c.x)/CELL),x1=Math.floor(Math.max(a.x,b.x,c.x)/CELL),z0=Math.floor(Math.min(a.z,b.z,c.z)/CELL),z1=Math.floor(Math.max(a.z,b.z,c.z)/CELL);
+            if((x1-x0+1)*(z1-z0+1)>1500)continue;const tri=new T.Triangle(a.clone(),b.clone(),c.clone());
+            for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++){const key=ck(i,j);let l=grid.get(key);if(!l)grid.set(key,l=[]);l.push(tri)}}}}}
+    for(const ch of o.children)walk(ch)};walk(scene)}
+const _p=new T.Vector3(),_q=new T.Vector3();
+function hitAt(x,y,z,r){for(const [x0,x1,y0,y1,z0,z1] of boxes)if(y+r>y0&&y-r<y1&&x+r>x0&&x-r<x1&&z+r>z0&&z-r<z1)return true;
+  _p.set(x,y,z);const r2=r*r;for(let i=Math.floor((x-r)/CELL);i<=Math.floor((x+r)/CELL);i++)for(let j=Math.floor((z-r)/CELL);j<=Math.floor((z+r)/CELL);j++){const l=grid.get(ck(i,j));if(l)for(const t of l){t.closestPointToPoint(_p,_q);if(_q.distanceToSquared(_p)<r2)return true}}return false}
+// feet = ground height; anything from knee to head blocks
+const bumps=(x,feet,z)=>hitAt(x,feet+.95,z,.36)||hitAt(x,feet+1.5,z,.36);
 // ========== the game ==========
 const NAMES={harbour:['Moonlit Harbour','The Spellbook','📖'],forest:['Fairy Forest','The Wand','🪄'],cave:["Dragon's Cave",'The Hourglass of Hours','⏳'],sea:['Mermaid Kingdom','The Moon Pearl','🫧']};
 const BUILD={harbour:buildHarbour,forest:buildForest,cave:buildCave,sea:buildSea};
-let save={stars:{harbour:[],forest:[],cave:[],sea:[]},got:{}};try{const s=JSON.parse(localStorage.getItem('fourtreasures'));if(s&&s.stars)save=s}catch(e){}
+let save={stars:{harbour:[],forest:[],cave:[],sea:[]},got:{},gems:{}};try{const s=JSON.parse(localStorage.getItem('fourtreasures'));if(s&&s.stars){save=s;save.gems||={}}}catch(e){}
 const keep=()=>{try{localStorage.setItem('fourtreasures',JSON.stringify(save))}catch(e){}};
 
 // sound
@@ -533,7 +557,8 @@ const roar=()=>{for(let i=0;i<7;i++)note(48+Math.random()*40,i*.09,.16,1.5,'sawt
 
 // words
 let msgT=0;function say(t,d=4){const m=$('msg');m.textContent=t;m.style.opacity=1;msgT=d}
-function hud(){const s=save.stars[cur];$('stars').textContent=save.got[cur]?NAMES[cur][2]+' found':['★','★','★'].map((c,i)=>i<s.length?'★':'☆').join(' ');$('inv').textContent=Object.keys(NAMES).map(k=>save.got[k]?NAMES[k][2]:'·').join('')}
+const gemCount=()=>Object.values(save.gems).reduce((a,g)=>a+g.length,0);
+function hud(){const s=save.stars[cur];$('stars').textContent=(save.got[cur]?NAMES[cur][2]+' found':['★','★','★'].map((c,i)=>i<s.length?'★':'☆').join(' '))+'  💎'+(save.gems[cur]||[]).length;$('inv').textContent=Object.keys(NAMES).map(k=>save.got[k]?NAMES[k][2]:'·').join('')}
 
 // treasures and stars
 const goldM=std({color:0xffd36a,metalness:1,roughness:.2,emissive:0x6a4300});
@@ -547,29 +572,41 @@ function treasureModel(k){const g=new T.Group();
   return g}
 
 const comp=new EffectComposer(R,new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4}));const rp=new RenderPass(new T.Scene(),cam);comp.addPass(rp);comp.addPass(new UnrealBloomPass(new T.Vector2(256,256),.55,.6,.86));comp.addPass(new OutputPass());
+comp.addPass(new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`uniform sampler2D tDiffuse;varying vec2 v;void main(){vec3 c=texture2D(tDiffuse,v).rgb;float l=dot(c,vec3(.299,.587,.114));
+  c=mix(c,vec3(l),.06);vec3 night=c*vec3(.82,.88,1.14)+vec3(.004,.006,.028),gold=c*vec3(1.09,.99,.82);c=mix(night,gold,smoothstep(.45,.85,l));c=(c-.5)*1.05+.49;
+  c*=1.-.28*smoothstep(.35,.85,distance(v,vec2(.5)));gl_FragColor=vec4(c,1.);}`}));
 function resize(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?72:56;cam.updateProjectionMatrix();comp.setPixelRatio(R.getPixelRatio());comp.setSize(innerWidth,innerHeight);PX.value=innerHeight*R.getPixelRatio()/(2*Math.tan(cam.fov*Math.PI/360))}
 addEventListener('resize',resize);resize();
 
 let cur='harbour',W=null,playing=false,stars=[],treasure=null,trail=[],fire=null,busy=false;
 const pos=V(0,0,0);let yaw=0,pitch=0,eye=0,phase=0;
+const gemG=new T.OctahedronGeometry(.22);let gems=[],greet=0;
+function reachable(){const [sx,sy,sz]=W.spawn,free=(X,h,Z)=>!bumps(X,h,Z),st=.7,seen=new Set(),q=[[sx+.03,sz+.03,sy]],out=[];while(q.length&&out.length<9000){const [x,z,y]=q.pop();for(const [dx,dz] of [[st,0],[-st,0],[0,st],[0,-st]]){const X=x+dx,Z=z+dz,h=W.heightAt(X,Z,y);if(h===null)continue;const k=Math.round(X/st)+','+Math.round(Z/st);if(seen.has(k)||!free(X,h,Z))continue;seen.add(k);q.push([X,Z,h]);out.push([X,h,Z])}}return out}
+function placeGems(){const got=save.gems[cur]||(save.gems[cur]=[]),spots=[];
+  if(W.swim){for(let i=0;spots.length<12&&i<999;i++){const x=rnd()*80-40,z=rnd()*70-45;if(W.heightAt(x,z)!==null&&!hitAt(x,3+rnd(),z,1))spots.push([x,2.5+rnd()*12,z])}}
+  else{const c=reachable();for(let i=0;spots.length<12&&i<4000;i++){const p=c[rnd()*c.length|0];if(spots.every(s=>Math.hypot(s[0]-p[0],s[2]-p[2])>(i<2000?9:4)))spots.push([p[0],p[1]+1.2,p[2]])}}
+  const mat=new T.MeshBasicMaterial({color:new T.Color(.9,2.2,3.2)});
+  gems=spots.map((p,i)=>{if(got.includes(i))return null;const g=new T.Group();g.add(new T.Mesh(gemG,mat),sprite(0x6fd8ff,1.3,.45));g.children[0].scale.y=1.5;g.position.set(...p);W.scene.add(g);return g})}
+let props=[];const knock=(g,r)=>props.push({g,r,t:-1});
 function toSpawn(){const [x,y,z,w]=W.spawn;pos.set(x,y,z);eye=y;yaw=w;pitch=-.03}
 function dispose(s){s.traverse(o=>{o.geometry?.dispose?.();o.dispose?.()})}
 function addTreasure(){const [x,y,z]=W.treasure;treasure=marker(treasureModel(cur),0xffe0a0,14);treasure.position.set(x,y+(W.swim?2:1.5),z);W.scene.add(treasure)}
 async function enter(k){if(busy)return;busy=true;W?.scene.environment?.dispose();sound();playing=false;for(const id of ['map','start','mapB','stars','inv','hintB','joy'])$(id).classList.add('hide');$('loading').classList.remove('hide');$('lname').textContent=NAMES[k][0];$('load').textContent='Opening the portal…';
   await new Promise(r=>setTimeout(r,60));if(W){dispose(W.scene);W=null}for(const m in modelCache)delete modelCache[m];pending.length=0;
-  cur=k;W=BUILD[k]();tone(k);
+  cur=k;props=[];W=BUILD[k]();tone(k);
   await Promise.race([Promise.all(pending).then(()=>Promise.all(pending)),new Promise(r=>setTimeout(r,45000))]);
-  rp.scene=W.scene;toSpawn();trail=[];treasure=null;fire=null;
+  rp.scene=W.scene;const loose=props.map(p=>p.g);loose.forEach(g=>g.userData.ghost=1);buildSolids(W.scene);toSpawn();trail=[];treasure=null;fire=null;
   stars=W.stars.map((p,i)=>{if(save.stars[k].includes(i)||save.got[k])return null;const m=new T.Mesh(starG,new T.MeshBasicMaterial({color:new T.Color(3.5,2.5,.8)}));const g=marker(m,0xffc850,9);g.position.set(p[0],p[1]+(W.swim?0:1.3),p[2]);W.scene.add(g);return g});
   if(save.stars[k].length>=3&&!save.got[k])addTreasure();
   if(Object.keys(NAMES).every(n=>save.got[n])&&k==='harbour')startFireworks();
-  R.shadowMap.needsUpdate=true;$('loading').classList.add('hide');for(const id of ['mapB','stars','inv','hintB','joy'])$(id).classList.remove('hide');hud();playing=true;busy=false;
+  placeGems();R.shadowMap.needsUpdate=true;$('loading').classList.add('hide');for(const id of ['mapB','stars','inv','hintB','joy'])$(id).classList.remove('hide');hud();playing=true;busy=false;
   setTimeout(()=>{R.shadowMap.needsUpdate=true},2500);
   say(fire?'All four treasures are home. The night is celebrating you! ✨':save.got[k]?'You have already found '+NAMES[k][1]+'. Wander as you like.':k==='cave'?'Find 3 stars. Tiptoe near the dragon: push gently.':k==='sea'?'Find 3 stars. Look up or down and push forward to swim.':'Find the 3 hidden stars to wake '+NAMES[k][1]+'.',6)}
 function showMap(){playing=false;msgT=0;$('msg').style.opacity=0;const m=$('map');m.classList.remove('hide');for(const id of ['mapB','stars','inv','hintB','joy'])$(id).classList.add('hide');
   const all=Object.keys(NAMES).every(n=>save.got[n]);
-  m.innerHTML='<h1>The Magic Map</h1>'+Object.entries(NAMES).map(([k,v])=>`<button class="card" data-k="${k}">${v[2]} ${v[0]}<small>${save.got[k]?v[1]+' found ✓':v[1]+' · '+save.stars[k].length+' of 3 stars'}</small></button>`).join('')+(all?'<button class="btn" data-k="harbour">🎆 The Celebration</button>':'')+'<button class="card" id="again" style="text-align:center;font-size:14px">Start over</button>';
-  m.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>enter(b.dataset.k));let sure=false;$('again').onclick=e=>{if(!sure){sure=true;e.target.textContent='Tap again to erase progress';return}save={stars:{harbour:[],forest:[],cave:[],sea:[]},got:{}};keep();showMap()}}
+  m.innerHTML='<h1>The Magic Map</h1><div>💎 '+gemCount()+' of 48 moon gems'+(gemCount()>=48?' · 👑 Keeper of the Moon':'')+'</div>'+Object.entries(NAMES).map(([k,v])=>`<button class="card" data-k="${k}">${v[2]} ${v[0]}<small>${save.got[k]?v[1]+' found ✓':v[1]+' · '+save.stars[k].length+' of 3 stars'}</small></button>`).join('')+(all?'<button class="btn" data-k="harbour">🎆 The Celebration</button>':'')+'<button class="card" id="again" style="text-align:center;font-size:14px">Start over</button>';
+  m.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>enter(b.dataset.k));let sure=false;$('again').onclick=e=>{if(!sure){sure=true;e.target.textContent='Tap again to erase progress';return}save={stars:{harbour:[],forest:[],cave:[],sea:[]},got:{},gems:{}};keep();showMap()}}
 $('go').onclick=()=>{sound();$('start').classList.add('hide');showMap()};$('mapB').onclick=showMap;
 
 function target(){const i=stars.findIndex(s=>s);if(i>=0){let best=null,bi=0;stars.forEach((s,k)=>{if(s&&(!best||s.position.distanceTo(cam.position)<best.position.distanceTo(cam.position))){best=s;bi=k}});return[best.position,W.hints[bi]]}return treasure?[treasure.position,'The treasure has woken. Follow the golden light.']:null}
@@ -588,32 +625,41 @@ let jx=0,jy=0,jid=null,lid=null,lx=0,ly=0;const joy=$('joy'),knob=$('knob');
 function stick(e){const r=joy.getBoundingClientRect();let dx=e.clientX-r.left-56,dy=e.clientY-r.top-56;const m=Math.hypot(dx,dy);if(m>42){dx*=42/m;dy*=42/m}jx=dx/42;jy=-dy/42;knob.style.transform=`translate(${dx}px,${dy}px)`}
 joy.addEventListener('pointerdown',e=>{sound();jid=e.pointerId;joy.setPointerCapture(jid);stick(e)});
 R.domElement.addEventListener('pointerdown',e=>{sound();lid=e.pointerId;lx=e.clientX;ly=e.clientY;R.domElement.setPointerCapture(lid)});
-addEventListener('pointermove',e=>{if(e.pointerId===jid)stick(e);else if(e.pointerId===lid){yaw+=(e.clientX-lx)*.0046;pitch=clamp(pitch+(e.clientY-ly)*.0042,-1.15,1.15);lx=e.clientX;ly=e.clientY}});
+addEventListener('pointermove',e=>{if(e.pointerId===jid)stick(e);else if(e.pointerId===lid){yaw-=(e.clientX-lx)*.0038;pitch=clamp(pitch-(e.clientY-ly)*.0034,-1.1,1.1);lx=e.clientX;ly=e.clientY}});
 const end=e=>{if(e.pointerId===jid){jid=null;jx=jy=0;knob.style.transform=''}if(e.pointerId===lid)lid=null};addEventListener('pointerup',end);addEventListener('pointercancel',end);
 const keys={};addEventListener('keydown',e=>keys[e.key]=1);addEventListener('keyup',e=>keys[e.key]=0);
 
 function step(dt,t){
   const f=clamp(jy+(keys.ArrowUp||keys.w?1:0)-(keys.ArrowDown||keys.s?1:0),-1,1),s=clamp(jx+(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),-1,1),move=Math.min(1,Math.hypot(f,s)),v=W.speed*dt;
   const cp=W.swim?Math.cos(pitch):1,dx=(-Math.sin(yaw)*f*cp+Math.cos(yaw)*s)*v,dz=(-Math.cos(yaw)*f*cp-Math.sin(yaw)*s)*v;
-  if(W.swim){if(W.heightAt(pos.x+dx,pos.z+dz)!==null){pos.x+=dx;pos.z+=dz}else if(W.heightAt(pos.x+dx,pos.z)!==null)pos.x+=dx;else if(W.heightAt(pos.x,pos.z+dz)!==null)pos.z+=dz;
-    pos.y=clamp(pos.y+Math.sin(pitch)*f*v,W.floor(pos.x,pos.z)+1.3,24);cam.position.set(pos.x,pos.y+Math.sin(t*1.2)*.12,pos.z)}
-  else{let h=W.heightAt(pos.x+dx,pos.z+dz,pos.y);if(h!==null){pos.x+=dx;pos.z+=dz;pos.y=h}else if((h=W.heightAt(pos.x+dx,pos.z,pos.y))!==null){pos.x+=dx;pos.y=h}else if((h=W.heightAt(pos.x,pos.z+dz,pos.y))!==null){pos.z+=dz;pos.y=h}
+  if(W.swim){const stuck=hitAt(pos.x,pos.y,pos.z,.4),open=(X,Y,Z)=>W.heightAt(X,Z)!==null&&(stuck||!hitAt(X,Y,Z,.4));
+    if(open(pos.x+dx,pos.y,pos.z+dz)){pos.x+=dx;pos.z+=dz}else if(open(pos.x+dx,pos.y,pos.z))pos.x+=dx;else if(open(pos.x,pos.y,pos.z+dz))pos.z+=dz;
+    const ny=clamp(pos.y+Math.sin(pitch)*f*v,W.floor(pos.x,pos.z)+1.3,24);if(open(pos.x,ny,pos.z))pos.y=ny;cam.position.set(pos.x,pos.y+Math.sin(t*1.2)*.12,pos.z)}
+  else{const stuck=bumps(pos.x,pos.y,pos.z);let h;const go=(X,Z)=>(h=W.heightAt(X,Z,pos.y))!==null&&(stuck||!bumps(X,h,Z))&&(pos.x=X,pos.z=Z,pos.y=h,true);
+    if(move>0&&!go(pos.x+dx,pos.z+dz)&&!go(pos.x+dx,pos.z))go(pos.x,pos.z+dz);
+    for(const p of props){const ox=p.g.position.x-pos.x,oz=p.g.position.z-pos.z,d=Math.hypot(ox,oz);if(d<p.r+.3&&Math.abs(p.g.position.y-pos.y)<1){
+      if(p.t<0){p.t=0;p.dir=V(ox,0,oz).normalize();p.axis=V(p.dir.z,0,-p.dir.x);p.q=p.g.quaternion.clone();p.from=p.g.position.clone();note(90,0,.12,.35,'triangle');navigator.vibrate?.(40)}
+      else if(p.t>=1){const k=(p.r+.3-d)/(d||1);pos.x-=ox*k;pos.z-=oz*k}}}
     phase+=dt*move*9;eye+=(pos.y-eye)*Math.min(1,dt*10);cam.position.set(pos.x,eye+1.75+Math.sin(phase)*.045,pos.z)}
+  for(const p of props)if(p.t>=0&&p.t<1){p.t=Math.min(1,p.t+dt*2.2);const e=p.t*p.t;p.g.quaternion.setFromAxisAngle(p.axis,e*1.5708).multiply(p.q);p.g.position.copy(p.from).addScaledVector(p.dir,e*.9);p.g.position.y+=e*.4}
   cam.rotation.set(pitch,yaw,0,'YXZ');
   W.update(dt,t,{move,say,roar,reset:toSpawn});
   const near=(p)=>Math.hypot(p.x-cam.position.x,p.z-cam.position.z)<2.2&&Math.abs(p.y-cam.position.y)<3.2;
   stars.forEach((g,i)=>{if(!g)return;g.children[0].rotation.y=t*1.8;if(near(g.position)){W.scene.remove(g);stars[i]=null;save.stars[cur].push(i);keep();hud();jingle();navigator.vibrate?.(60);
     if(save.stars[cur].length>=3){addTreasure();say(NAMES[cur][1]+' has woken! Follow the golden light.',6)}else say('A star! '+(3-save.stars[cur].length)+' to go.',3)}});
+  gems.forEach((g,i)=>{if(!g)return;g.children[0].rotation.y=t*2+i;if(near(g.position)){W.scene.remove(g);gems[i]=null;save.gems[cur].push(i);keep();hud();const n=MOOD[cur].n;note(n[i%n.length]*2,0,.07,.7);note(n[(i+2)%n.length]*2,.09,.05,.7);
+    if(save.gems[cur].length===12)say(gemCount()>=48?'👑 All 48 moon gems! You are the Keeper of the Moon.':'💎 Every moon gem here is yours!',5)}});
+  greet-=dt;if(greet<0&&W.friends){for(const [o,text] of W.friends){if(o.getWorldPosition(V(0,0,0)).distanceTo(cam.position)<4.5){say(text,4);greet=25;break}}}
   if(treasure){treasure.children[0].rotation.y=t;treasure.children[0].position.y=Math.sin(t*2)*.15;if(near(treasure.position)){W.scene.remove(treasure);treasure=null;save.got[cur]=true;keep();hud();jingle();setTimeout(jingle,700);navigator.vibrate?.([80,60,160]);
     const all=Object.keys(NAMES).every(n=>save.got[n]);say(all?'✨ All four treasures found! Open the map for the Celebration.':'✨ You found '+NAMES[cur][1]+'! Open the map for your next place.',9)}}
   trail=trail.filter(p=>{p.t+=dt;if(p.t<0)return true;const k=p.t/1.6;if(k>=1){W.scene.remove(p.s);return false}p.s.visible=true;p.s.position.copy(p.from).addScaledVector(p.dir,p.len*k);p.s.position.y+=Math.sin(k*9+p.t)*.35;p.s.material.opacity=Math.sin(k*3.14);return true});
   if(fire)fireworks(dt);
-  bell-=dt;if(bell<0){bell=1.6+Math.random()*4;const n=MOOD[cur].n;note(n[Math.random()*n.length|0],0,.03,3)}
+  bell-=dt;if(bell<0){const n=MOOD[cur].n,slow=cur==='cave'?.75:.42;let k=Math.random()*n.length|0;const count=4+(Math.random()*5|0);for(let i=0;i<count;i++){k=clamp(k+[-2,-1,-1,1,1,2][Math.random()*6|0],0,n.length-1);note(n[k],i*slow,.032,2.2);if(i%4===0)note(n[k]/4,i*slow,.035,3,'triangle')}bell=count*slow+1.5+Math.random()*3}
 }
 let last=performance.now(),acc=0,frames=0,low=false;
 R.setAnimationLoop(now=>{const raw=(now-last)/1000;last=now;const dt=Math.min(.05,raw),t=now/1000;
   msgT-=dt;if(msgT<0)$('msg').style.opacity=0;
   if(!playing||!W)return;UT.value=t;step(dt,t);comp.render();
   if(!low&&++frames>60){acc+=raw;if(frames===180){if(acc/120>.04){low=true;R.setPixelRatio(Math.min(devicePixelRatio,1.25));resize()}acc=0}}});
-window.__q={enter,pos,mm(){return __q.W},set(x,y,z,w,p){pos.set(x,y,z);eye=y;yaw=w;pitch=p},get W(){return W},get playing(){return playing},showMap,save:()=>save,collect(){const a=target();if(a){pos.set(a[0].x,a[0].y-(W.swim?0:1.3),a[0].z);eye=pos.y}}};
+window.__q={enter,pos,mm(){return __q.W},set(x,y,z,w,p){pos.set(x,y,z);eye=y;yaw=w;pitch=p},get W(){return W},get playing(){return playing},showMap,save:()=>save,get gems(){return gems},collect(){const a=target();if(a){pos.set(a[0].x,a[0].y-(W.swim?0:1.3),a[0].z);eye=pos.y}}};
 </script></body></html>
